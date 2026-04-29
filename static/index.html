@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediBook AI — Hospital Appointment Agent</title>
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+        crossorigin="anonymous" />
+  <style>
+    /* ── Reset & Base ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary:   #2563eb;
+      --primary-d: #1d4ed8;
+      --sky:       #0ea5e9;
+      --teal:      #0d9488;
+      --green:     #10b981;
+      --bg:        #f0f9ff;
+      --white:     #ffffff;
+      --border:    #e2e8f0;
+      --text:      #1e293b;
+      --muted:     #64748b;
+      --radius:    14px;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────── */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-icon {
+      width: 42px; height: 42px;
+      background: linear-gradient(135deg, var(--primary), var(--sky));
+      border-radius: 10px;
+      display: flex;align-items: center; justify-content: center;
+      color: #fff;
+      font-size: 18px;
+    }
+    .logo-text h1 { font-size: 18px; font-weight: 700; color: var(--text); }
+    .logo-text p  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .status-badge {
+      display: flex; align-items: center; gap: 7px;
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 20px; padding: 5px 12px;
+      font-size: 12px; color: #166534; font-weight: 500;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── Main Layout ────────────────────────────────────────────────── */
+    #main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      gap: 0;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    /* ── Chat Panel ─────────────────────────────────────────────────── */
+    #chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--white);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+      overflow: hidden;
+    }
+    .chat-header {
+      background: linear-gradient(135deg, var(--primary), var(--sky));
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .chat-header-icon {
+      width: 38px; height: 38px;
+      background: rgba(255,255,255,.2);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      font-size: 16px;
+    }
+    .chat-header-text h2 { color: #fff; font-size: 15px; font-weight: 600; }
+    .chat-header-text p  { color: rgba(255,255,255,.75); font-size: 11px; }
+
+    #messages-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+    #messages-wrap::-webkit-scrollbar { width: 5px; }
+    #messages-wrap::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    .msg-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      animation: fadeUp .3s ease-out;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .msg-row.user  { flex-direction: row-reverse; }
+    .msg-avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .msg-avatar.ai   { background: #dbeafe; color: var(--primary); }
+    .msg-avatar.user { background: var(--primary); color: #fff; }
+
+    .msg-bubble {
+      max-width: 68%;
+      padding: 11px 15px;
+      border-radius: 16px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .msg-bubble.ai   {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      color: var(--text);
+    }
+    .msg-bubble.user {
+      background: linear-gradient(135deg, var(--primary), var(--sky));
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-bubble strong { font-weight: 600; }
+    .msg-bubble em     { font-style: italic; }
+
+    /* Booking confirmation card inside chat */
+    .booking-card {
+      background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+      border: 1px solid #86efac;
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .booking-card-header {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+    }
+    .booking-card-check {
+      width: 30px; height: 30px;
+      background: var(--green);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 13px;
+    }
+    .booking-card-header-text strong { color: #166534; font-size: 14px; display: block; }
+    .booking-card-header-text span   { color: #15803d; font-size: 11px; }
+    .booking-card-row { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; color: #374151; }
+    .booking-card-row i { color: #16a34a; width: 15px; margin-top: 2px; font-size: 11px; }
+    .booking-card-row .label { color: #6b7280; font-size: 11px; min-width: 70px; }
+    .booking-card-row .value { font-weight: 500; font-size: 12px; }
+
+    /* Typing indicator */
+    #typing-row { display: none; align-items: flex-end; gap: 10px; animation: fadeUp .3s; }
+    .typing-dots {
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 16px; border-bottom-left-radius: 4px;
+      padding: 12px 16px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .typing-dots span {
+      width: 7px; height: 7px; background: #94a3b8; border-radius: 50%;
+      animation: bounce 1.4s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: .2s; }
+    .typing-dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce {
+      0%,60%,100% { transform: translateY(0); opacity:.4; }
+      30%          { transform: translateY(-6px); opacity:1; }
+    }
+
+    /* Input area */
+    #input-area {
+      border-top: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: #fafafa;
+    }
+    #user-input {
+      flex: 1;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-size: 13.5px;
+      font-family: inherit;
+      resize: none;
+      background: var(--white);
+      color: var(--text);
+      transition: border-color .2s;
+      line-height: 1.5;
+    }
+    #user-input:focus { outline: none; border-color: var(--primary); }
+    #user-input::placeholder { color: #94a3b8; }
+    #send-btn {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--primary), var(--sky));
+      border: none; border-radius: 12px;
+      color: #fff; font-size: 15px;
+      cursor: pointer; transition: transform .15s, opacity .15s;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    #send-btn:hover:not(:disabled)  { transform: translateY(-1px); }
+    #send-btn:disabled { opacity: .5; cursor: default; }
+    .input-hint {
+      font-size: 11px; color: #94a3b8; text-align: center;
+      padding: 0 0 4px;
+    }
+
+    /* ── Booking Form Panel ──────────────────────────────────────────── */
+    #form-panel {
+      width: 390px;
+      display: flex;
+      flex-direction: column;
+      background: var(--white);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
+      overflow: hidden;
+      transition: width .4s ease, opacity .4s ease;
+      animation: slideIn .4s ease-out;
+    }
+    #form-panel.hidden {
+      display: none;
+    }
+    @keyframes slideIn {
+      from { opacity:0; transform:translateX(20px); }
+      to   { opacity:1; transform:translateX(0); }
+    }
+
+    .form-header {
+      background: linear-gradient(135deg, var(--teal), var(--green));
+      padding: 16px 18px;
+      flex-shrink: 0;
+    }
+    .form-header-top {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .form-header-top-left { display: flex; align-items: center; gap: 10px; }
+    .form-header-icon { color: #fff; font-size: 16px; }
+    .form-header-name { color: #fff; font-size: 14px; font-weight: 600; }
+    .form-header-addr { color: rgba(255,255,255,.8); font-size: 11px; margin-top: 4px; }
+    .form-close-btn {
+      background: none; border: none; color: rgba(255,255,255,.8);
+      font-size: 16px; cursor: pointer; padding: 4px;
+    }
+    .form-close-btn:hover { color: #fff; }
+
+    #booking-form {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    #booking-form::-webkit-scrollbar { width: 4px; }
+    #booking-form::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+
+    .form-section { margin-bottom: 18px; }
+    .form-section-title {
+      font-size: 12px; font-weight: 600;
+      color: var(--muted); text-transform: uppercase; letter-spacing: .5px;
+      display: flex; align-items: center; gap: 7px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .form-section-title i { color: var(--primary); }
+
+    .form-field { margin-bottom: 10px; }
+    .form-label {
+      display: block;
+      font-size: 11.5px; font-weight: 500;
+      color: #475569; margin-bottom: 4px;
+    }
+    .req { color: #ef4444; }
+    .form-control {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #f8fafc;
+      color: var(--text);
+      transition: border-color .2s, background .2s;
+      appearance: none;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--white);
+      box-shadow: 0 0 0 3px rgba(37,99,235,.08);
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-select { cursor: pointer; }
+
+    #submit-booking {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--sky));
+      color: #fff;
+      border: none;
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform .15s, opacity .2s;
+      margin-top: 6px;
+    }
+    #submit-booking:hover { transform: translateY(-1px); }
+    #submit-booking:disabled { opacity: .6; cursor: default; }
+
+    /* ── Google Calendar Modal ───────────────────────────────────────── */
+    #gcal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.5);
+      backdrop-filter: blur(6px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      animation: fadeIn .2s;
+    }
+    #gcal-overlay.visible { display: flex; }
+    @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+    #gcal-popup {
+      background: var(--white);
+      border-radius: 20px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      overflow: hidden;
+      animation: popIn .25s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity:0; transform: scale(.9) translateY(-10px); }
+      to   { opacity:1; transform: scale(1) translateY(0); }
+    }
+
+    .gcal-header {
+      background: linear-gradient(135deg, #4285f4, #1a73e8);
+      padding: 22px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .gcal-logo-wrap {
+      width: 50px; height: 50px;
+      background: #fff;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    /* Simple Google Calendar "G" icon */
+    .gcal-logo {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, #4285f4 50%, #34a853 50%);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .gcal-header-text h3 { color: #fff; font-size: 16px; font-weight: 700; }
+    .gcal-header-text p  { color: rgba(255,255,255,.8); font-size: 12px; margin-top: 2px; }
+
+    .gcal-body { padding: 22px 24px; }
+
+    .gcal-event-card {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+    .gcal-event-row {
+      display: flex; align-items: flex-start;
+      gap: 10px; padding: 4px 0;
+      font-size: 13px;
+    }
+    .gcal-event-row i { color: var(--primary); width: 14px; margin-top: 2px; }
+    .gcal-event-label { color: var(--muted); min-width: 72px; font-size: 12px; }
+    .gcal-event-value { color: var(--text); font-weight: 500; }
+
+    .gcal-question {
+      color: #374151;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .gcal-buttons { display: flex; gap: 10px; }
+    #gcal-yes {
+      flex: 1; padding: 13px;
+      background: linear-gradient(135deg, #4285f4, #34a853);
+      color: #fff; border: none; border-radius: 11px;
+      font-size: 13.5px; font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: transform .15s, opacity .2s;
+    }
+    #gcal-yes:hover { transform: translateY(-1px); opacity: .92; }
+    #gcal-no {
+      flex: 1; padding: 13px;
+      background: #f1f5f9;
+      color: #475569; border: none; border-radius: 11px;
+      font-size: 13.5px; font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    #gcal-no:hover { background: #e2e8f0; }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+      #form-panel { width: 100%; }
+      #main { flex-direction: column; padding: 10px; gap: 10px; }
+      #chat-panel { max-height: 55vh; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ HEADER ══════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon"><i class="fa-solid fa-hospital-user"></i></div>
+    <div class="logo-text">
+      <h1>MediBook AI</h1>
+      <p>Smart Hospital Appointment Booking Agent</p>
+    </div>
+  </div>
+  <div class="status-badge">
+    <div class="dot"></div>
+    AI Agent Online
+  </div>
+</header>
+
+<!-- ═══════════════════════════ MAIN ════════════════════════════════════ -->
+<div id="main">
+
+  <!-- ─── Chat Panel ─────────────────────────────────────────────────── -->
+  <div id="chat-panel">
+    <div class="chat-header">
+      <div class="chat-header-icon"><i class="fa-solid fa-robot"></i></div>
+      <div class="chat-header-text">
+        <h2>MediBook Assistant</h2>
+        <p>Book appointments at any hospital — just tell me where</p>
+      </div>
+    </div>
+
+    <div id="messages-wrap">
+      <!-- Welcome message (static) -->
+      <div class="msg-row">
+        <div class="msg-avatar ai"><i class="fa-solid fa-robot"></i></div>
+        <div class="msg-bubble ai">
+          <strong>Hello! I'm your MediBook AI assistant.</strong><br><br>
+          I can book hospital appointments across India — Apollo, Fortis, AIIMS, Max, Manipal, or any other hospital you need.<br><br>
+          Just tell me the <strong>hospital name</strong> and <strong>city</strong>, and I'll take it from there!<br><br>
+          <span style="color:#64748b;font-size:12px;">
+            <i class="fa-solid fa-lightbulb" style="color:#f59e0b"></i>
+            Try: <em>"Book an appointment at Apollo, Hyderabad"</em>
+          </span>
+        </div>
+      </div>
+
+      <!-- Typing indicator -->
+      <div id="typing-row">
+        <div class="msg-avatar ai"><i class="fa-solid fa-robot"></i></div>
+        <div class="typing-dots">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+    </div><!-- /messages-wrap -->
+
+    <div>
+      <div id="input-area">
+        <textarea
+          id="user-input"
+          rows="2"
+          placeholder="e.g. Book an appointment at Fortis Hospital, Delhi…"
+        ></textarea>
+        <button id="send-btn" title="Send">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+      <p class="input-hint">Supported: Apollo · Fortis · AIIMS · Max · Manipal · Medanta · Aster · Any hospital</p>
+    </div>
+  </div><!-- /chat-panel -->
+
+  <!-- ─── Booking Form Panel (hidden until hospital found) ──────────── -->
+  <div id="form-panel" class="hidden">
+    <div class="form-header">
+      <div class="form-header-top">
+        <div class="form-header-top-left">
+          <i class="fa-solid fa-calendar-check form-header-icon"></i>
+          <span class="form-header-name" id="fh-name">Book Appointment</span>
+        </div>
+        <button class="form-close-btn" onclick="closeForm()" title="Close">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="form-header-addr" id="fh-location"></p>
+    </div>
+
+    <form id="booking-form">
+      <!-- Hidden context fields -->
+      <input type="hidden" id="f-hospital-name" />
+      <input type="hidden" id="f-location" />
+
+      <!-- ── Patient Info ──────────────────────────────────────────── -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <i class="fa-solid fa-user-circle"></i> Patient Information
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="f-patient-name">
+            Full Name <span class="req">*</span>
+          </label>
+          <input type="text" id="f-patient-name" class="form-control"
+                 placeholder="Enter patient's full name" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label class="form-label" for="f-patient-age">
+              Age <span class="req">*</span>
+            </label>
+            <input type="number" id="f-patient-age" class="form-control"
+                   placeholder="Age" min="1" max="120" required />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f-patient-phone">
+              Phone <span class="req">*</span>
+            </label>
+            <input type="tel" id="f-patient-phone" class="form-control"
+                   placeholder="+91 XXXXX XXXXX" required />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="f-patient-email">Email</label>
+          <input type="email" id="f-patient-email" class="form-control"
+                 placeholder="patient@email.com" />
+        </div>
+      </div>
+
+      <!-- ── Appointment Details ────────────────────────────────────── -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <i class="fa-solid fa-stethoscope"></i> Appointment Details
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="f-dept">
+            Department <span class="req">*</span>
+          </label>
+          <select id="f-dept" class="form-control form-select"
+                  onchange="onDeptChange()" required>
+            <option value="">— Select department —</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="f-doctor">
+            Doctor <span class="req">*</span>
+          </label>
+          <select id="f-doctor" class="form-control form-select" required>
+            <option value="">— Select department first —</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label class="form-label" for="f-date">
+              Date <span class="req">*</span>
+            </label>
+            <input type="date" id="f-date" class="form-control" required />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="f-time">
+              Time Slot <span class="req">*</span>
+            </label>
+            <select id="f-time" class="form-control form-select" required>
+              <option value="">— Select time —</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="f-reason">Reason for Visit</label>
+          <textarea id="f-reason" class="form-control" rows="2"
+                    placeholder="Brief description of symptoms or purpose…"></textarea>
+        </div>
+      </div>
+
+      <button type="submit" id="submit-booking">
+        <i class="fa-solid fa-circle-check"></i>
+        Confirm Appointment
+      </button>
+    </form>
+  </div><!-- /form-panel -->
+
+</div><!-- /main -->
+
+<!-- ═══════════════════ GOOGLE CALENDAR MODAL ═══════════════════════════ -->
+<div id="gcal-overlay" onclick="onOverlayClick(event)">
+  <div id="gcal-popup">
+
+    <div class="gcal-header">
+      <div class="gcal-logo-wrap">
+        <div class="gcal-logo">G</div>
+      </div>
+      <div class="gcal-header-text">
+        <h3>Add to Google Calendar</h3>
+        <p>Set a reminder for your appointment</p>
+      </div>
+    </div>
+
+    <div class="gcal-body">
+      <div class="gcal-event-card">
+        <div class="gcal-event-row">
+          <i class="fa-solid fa-hospital"></i>
+          <span class="gcal-event-label">Hospital</span>
+          <span class="gcal-event-value" id="gcal-hospital">—</span>
+        </div>
+        <div class="gcal-event-row">
+          <i class="fa-solid fa-calendar"></i>
+          <span class="gcal-event-label">Date & Time</span>
+          <span class="gcal-event-value" id="gcal-datetime">—</span>
+        </div>
+        <div class="gcal-event-row">
+          <i class="fa-solid fa-user-doctor"></i>
+          <span class="gcal-event-label">Doctor</span>
+          <span class="gcal-event-value" id="gcal-doctor">—</span>
+        </div>
+        <div class="gcal-event-row">
+          <i class="fa-solid fa-map-marker-alt"></i>
+          <span class="gcal-event-label">Location</span>
+          <span class="gcal-event-value" id="gcal-location">—</span>
+        </div>
+        <div class="gcal-event-row">
+          <i class="fa-solid fa-hashtag"></i>
+          <span class="gcal-event-label">Booking ID</span>
+          <span class="gcal-event-value" id="gcal-booking-id" style="color:#16a34a;font-weight:700;">—</span>
+        </div>
+      </div>
+
+      <p class="gcal-question">
+        Would you like to add this appointment as a Google Calendar event?
+        This will open Google Calendar in a new tab with all details pre-filled.
+      </p>
+
+      <div class="gcal-buttons">
+        <button id="gcal-yes" onclick="addToCalendar()">
+          <i class="fa-regular fa-calendar-plus"></i>
+          Add to Google Calendar
+        </button>
+        <button id="gcal-no" onclick="closeCalendarModal()">
+          Not Now
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /gcal-overlay -->
+
+<!-- ═══════════════════════════ JAVASCRIPT ═══════════════════════════════ -->
+<script>
+  // ── State ──────────────────────────────────────────────────────────────
+  let history = [];           // Full conversation (text + tool_use blocks)
+  let doctorsByDept = {};     // { "Cardiology": ["Dr. A", "Dr. B"], … }
+  let currentGcalUrl = null;  // Populated after booking confirmation
+  let isBusy = false;
+
+  // Set min date to today
+  document.getElementById('f-date').min = new Date().toISOString().split('T')[0];
+
+  // ── Input listeners ────────────────────────────────────────────────────
+  document.getElementById('user-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  document.getElementById('send-btn').addEventListener('click', sendMessage);
+  document.getElementById('booking-form').addEventListener('submit', handleFormSubmit);
+
+  // ── Send chat message ─────────────────────────────────────────────────
+  async function sendMessage() {
+    const input = document.getElementById('user-input');
+    const text  = input.value.trim();
+    if (!text || isBusy) return;
+
+    input.value = '';
+    appendMessage('user', text);
+    await callAgent(text);
+  }
+
+  // ── Core API call ─────────────────────────────────────────────────────
+  async function callAgent(messageText) {
+    setBusy(true);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: messageText, history })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      // Server is authoritative — update our history
+      history = data.history || [];
+
+      // Display the AI response text
+      if (data.message) {
+        appendMessage('ai', data.message);
+      }
+
+      // React to UI action
+      if (data.ui_action === 'show_form' && data.form_data) {
+        showBookingForm(data.form_data);
+      } else if (data.ui_action === 'show_confirmation' && data.booking_data) {
+        closeForm();
+        appendBookingCard(data.booking_data);
+        currentGcalUrl = data.booking_data.gcal_url;
+        setTimeout(() => showCalendarModal(data.booking_data), 1200);
+      }
+
+    } catch (err) {
+      appendMessage('ai', `⚠️ Error: ${err.message}. Please try again.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ── Form: department selection updates doctor list ─────────────────────
+  function onDeptChange() {
+    const dept = document.getElementById('f-dept').value;
+    const doctorSel = document.getElementById('f-doctor');
+    doctorSel.innerHTML = '<option value="">— Select doctor —</option>';
+
+    if (dept && doctorsByDept[dept]) {
+      doctorsByDept[dept].forEach(doc => {
+        const opt = document.createElement('option');
+        opt.value = opt.textContent = doc;
+        doctorSel.appendChild(opt);
+      });
+    }
+  }
+
+  // ── Form submit ────────────────────────────────────────────────────────
+  function handleFormSubmit(e) {
+    e.preventDefault();
+
+    const hospitalName = document.getElementById('f-hospital-name').value;
+    const location     = document.getElementById('f-location').value;
+    const dept         = document.getElementById('f-dept').value;
+    const doctor       = document.getElementById('f-doctor').value;
+    const date         = document.getElementById('f-date').value;
+    const time         = document.getElementById('f-time').value;
+    const name         = document.getElementById('f-patient-name').value;
+    const age          = document.getElementById('f-patient-age').value;
+    const phone        = document.getElementById('f-patient-phone').value;
+    const email        = document.getElementById('f-patient-email').value;
+    const reason       = document.getElementById('f-reason').value;
+
+    // Build a structured message Claude will parse to call confirm_booking
+    const bookingMsg =
+      `Please confirm my appointment booking with the following details:\n` +
+      `Hospital: ${hospitalName}\n` +
+      `Location: ${location}\n` +
+      `Department: ${dept}\n` +
+      `Doctor: ${doctor}\n` +
+      `Appointment Date: ${date}\n` +
+      `Appointment Time: ${time}\n` +
+      `Patient Name: ${name}\n` +
+      `Patient Age: ${age}\n` +
+      `Patient Phone: ${phone}\n` +
+      `Patient Email: ${email || 'Not provided'}\n` +
+      `Reason for Visit: ${reason || 'General consultation'}`;
+
+    // Show in chat as user bubble
+    appendMessage('user', `I've filled in the booking form. Confirming appointment at ${hospitalName} with ${doctor} on ${formatDateDisplay(date)} at ${time}.`);
+
+    // Close the form and call the agent with structured message
+    closeForm();
+    callAgent(bookingMsg);
+  }
+
+  // ── Show booking form panel ────────────────────────────────────────────
+  function showBookingForm(fd) {
+    // Populate hidden fields
+    document.getElementById('f-hospital-name').value = fd.hospital_name;
+    document.getElementById('f-location').value       = fd.location;
+
+    // Header
+    document.getElementById('fh-name').textContent     = fd.hospital_name;
+    document.getElementById('fh-location').textContent = fd.location;
+
+    // Departments
+    const deptSel = document.getElementById('f-dept');
+    deptSel.innerHTML = '<option value="">— Select department —</option>';
+    (fd.departments || []).forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = opt.textContent = d;
+      deptSel.appendChild(opt);
+    });
+
+    // Doctors by department
+    doctorsByDept = fd.doctors || {};
+
+    // Reset doctor select
+    document.getElementById('f-doctor').innerHTML = '<option value="">— Select department first —</option>';
+
+    // Time slots
+    const timeSel = document.getElementById('f-time');
+    timeSel.innerHTML = '<option value="">— Select time —</option>';
+    (fd.available_slots || []).forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = opt.textContent = s;
+      timeSel.appendChild(opt);
+    });
+
+    // Reset rest of form (keep hidden fields)
+    ['f-patient-name','f-patient-age','f-patient-phone','f-patient-email','f-reason'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('f-date').value = '';
+
+    // Show panel
+    const panel = document.getElementById('form-panel');
+    panel.classList.remove('hidden');
+  }
+
+  function closeForm() {
+    document.getElementById('form-panel').classList.add('hidden');
+  }
+
+  // ── Append booking confirmation card ───────────────────────────────────
+  function appendBookingCard(bd) {
+    const wrap = document.getElementById('messages-wrap');
+    const row  = document.createElement('div');
+    row.style.cssText = 'padding-left:40px; animation: fadeUp .35s ease-out;';
+    row.innerHTML = `
+      <div class="booking-card">
+        <div class="booking-card-header">
+          <div class="booking-card-check"><i class="fa-solid fa-check"></i></div>
+          <div class="booking-card-header-text">
+            <strong>Booking Confirmed!</strong>
+            <span>Booking ID: <b>${esc(bd.booking_id)}</b></span>
+          </div>
+        </div>
+        <div class="booking-card-row">
+          <i class="fa-solid fa-hospital"></i>
+          <span class="label">Hospital</span>
+          <span class="value">${esc(bd.hospital_name)}, ${esc(bd.location)}</span>
+        </div>
+        <div class="booking-card-row">
+          <i class="fa-solid fa-stethoscope"></i>
+          <span class="label">Department</span>
+          <span class="value">${esc(bd.department)}</span>
+        </div>
+        <div class="booking-card-row">
+          <i class="fa-solid fa-user-doctor"></i>
+          <span class="label">Doctor</span>
+          <span class="value">${esc(bd.doctor_name)}</span>
+        </div>
+        <div class="booking-card-row">
+          <i class="fa-solid fa-calendar-day"></i>
+          <span class="label">Date & Time</span>
+          <span class="value">${esc(formatDateDisplay(bd.appointment_date))} at ${esc(bd.appointment_time)}</span>
+        </div>
+        <div class="booking-card-row">
+          <i class="fa-solid fa-user"></i>
+          <span class="label">Patient</span>
+          <span class="value">${esc(bd.patient_name)} (Age: ${esc(bd.patient_age)})</span>
+        </div>
+        <div class="booking-card-row">
+          <i class="fa-solid fa-phone"></i>
+          <span class="label">Phone</span>
+          <span class="value">${esc(bd.patient_phone)}</span>
+        </div>
+      </div>
+    `;
+    wrap.insertBefore(row, document.getElementById('typing-row'));
+    scrollToBottom();
+  }
+
+  // ── Google Calendar modal ──────────────────────────────────────────────
+  function showCalendarModal(bd) {
+    document.getElementById('gcal-hospital').textContent   = bd.hospital_name;
+    document.getElementById('gcal-datetime').textContent   =
+      `${formatDateDisplay(bd.appointment_date)} at ${bd.appointment_time}`;
+    document.getElementById('gcal-doctor').textContent     = bd.doctor_name;
+    document.getElementById('gcal-location').textContent   = `${bd.hospital_name}, ${bd.location}`;
+    document.getElementById('gcal-booking-id').textContent = bd.booking_id;
+
+    document.getElementById('gcal-overlay').classList.add('visible');
+  }
+
+  function closeCalendarModal() {
+    document.getElementById('gcal-overlay').classList.remove('visible');
+    // Confirm in chat
+    appendMessage('ai', 'No worries! Your booking is confirmed. You can always add it to your calendar later using the Booking ID.');
+    history.push({ role: 'assistant', content: 'No worries! Your booking is confirmed. You can always add it to your calendar later using the Booking ID.' });
+  }
+
+  function onOverlayClick(e) {
+    if (e.target === document.getElementById('gcal-overlay')) closeCalendarModal();
+  }
+
+  function addToCalendar() {
+    if (!currentGcalUrl) return;
+    window.open(currentGcalUrl, '_blank', 'noopener');
+    document.getElementById('gcal-overlay').classList.remove('visible');
+    appendMessage('ai', '✅ Google Calendar opened in a new tab! Your appointment reminder has been set up successfully.');
+    history.push({ role: 'assistant', content: '✅ Google Calendar opened in a new tab! Your appointment reminder has been set up successfully.' });
+  }
+
+  // ── Chat helpers ───────────────────────────────────────────────────────
+  function appendMessage(role, text) {
+    const wrap = document.getElementById('messages-wrap');
+    const row  = document.createElement('div');
+    row.className = `msg-row ${role}`;
+
+    const avatarIcon = role === 'ai'
+      ? '<i class="fa-solid fa-robot"></i>'
+      : '<i class="fa-solid fa-user"></i>';
+
+    row.innerHTML = `
+      <div class="msg-avatar ${role}">${avatarIcon}</div>
+      <div class="msg-bubble ${role}">${formatText(text, role)}</div>
+    `;
+
+    wrap.insertBefore(row, document.getElementById('typing-row'));
+    scrollToBottom();
+  }
+
+  function formatText(raw, role) {
+    // Escape HTML first, then apply safe markdown
+    let s = esc(raw);
+    s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\*(.*?)\*/g, '<em>$1</em>');
+    s = s.replace(/\n/g, '<br>');
+    return s;
+  }
+
+  function esc(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.appendChild(document.createTextNode(String(str)));
+    return d.innerHTML;
+  }
+
+  function scrollToBottom() {
+    const wrap = document.getElementById('messages-wrap');
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  function setBusy(busy) {
+    isBusy = busy;
+    document.getElementById('send-btn').disabled = busy;
+    document.getElementById('submit-booking').disabled = busy;
+    document.getElementById('typing-row').style.display = busy ? 'flex' : 'none';
+    if (busy) scrollToBottom();
+  }
+
+  function formatDateDisplay(dateStr) {
+    if (!dateStr) return dateStr;
+    try {
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('en-IN', {
+        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+      });
+    } catch { return dateStr; }
+  }
+</script>
+</body>
+</html>
